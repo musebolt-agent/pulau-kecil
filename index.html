@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Little Isle — a cozy island life</title>
+<meta name="description" content="A cozy cartoon island. No missions, no enemies. Pick fruit, fish, sell at the dock, buy a chicken, ride a horse.">
+<style>
+  *{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;overflow:hidden;background:#7fd4e8;font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;touch-action:none}
+  #game{position:fixed;inset:0;display:block}
+  .hud{position:fixed;z-index:5;color:#4a3421}
+  #topbar{top:10px;left:10px;right:10px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+  .pill{background:rgba(255,250,235,.92);border:2px solid #e8cf9f;border-radius:999px;padding:6px 14px;font-weight:700;font-size:15px;box-shadow:0 3px 8px rgba(90,60,20,.18)}
+  #inv{top:56px;left:10px;display:flex;gap:6px;flex-wrap:wrap;max-width:70vw}
+  .chip{background:rgba(255,250,235,.85);border:2px solid #e8cf9f;border-radius:999px;padding:3px 10px;font-size:13px;font-weight:700}
+  #toast{top:104px;left:50%;transform:translateX(-50%);background:rgba(74,52,33,.88);color:#fff7e6;border-radius:999px;padding:7px 18px;font-size:14px;font-weight:700;opacity:0;transition:opacity .3s;pointer-events:none;white-space:nowrap;max-width:94vw}
+  #hint{bottom:118px;left:50%;transform:translateX(-50%);background:rgba(255,250,235,.92);border:2px solid #e8cf9f;border-radius:999px;padding:5px 16px;font-size:13px;font-weight:700;display:none;pointer-events:none;white-space:nowrap}
+  #joy{position:fixed;left:22px;bottom:26px;width:118px;height:118px;border-radius:50%;background:rgba(255,250,235,.35);border:2px solid rgba(255,250,235,.7);z-index:6}
+  #stick{position:absolute;left:50%;top:50%;width:52px;height:52px;border-radius:50%;background:rgba(255,250,235,.9);border:2px solid #e8cf9f;transform:translate(-50%,-50%);box-shadow:0 3px 8px rgba(90,60,20,.25)}
+  .bigbtn{position:fixed;z-index:6;border:3px solid #e8cf9f;background:rgba(255,250,235,.94);color:#4a3421;border-radius:50%;font-weight:800;cursor:pointer;box-shadow:0 4px 10px rgba(90,60,20,.25);font-family:inherit}
+  .bigbtn:active{transform:scale(.94)}
+  #btnAct{right:24px;bottom:34px;width:84px;height:84px;font-size:15px;background:#ffd968}
+  #btnShop{right:120px;bottom:26px;width:60px;height:60px;font-size:12px}
+  #btnRide{right:34px;bottom:132px;width:60px;height:60px;font-size:12px;display:none}
+  #shop{position:fixed;inset:0;z-index:10;background:rgba(40,60,70,.45);display:none;align-items:center;justify-content:center;padding:16px}
+  #shopCard{background:#fff8e8;border:3px solid #e8cf9f;border-radius:22px;max-width:420px;width:100%;padding:20px;color:#4a3421;box-shadow:0 12px 40px rgba(0,0,0,.3);max-height:88vh;overflow:auto}
+  #shopCard h2{font-size:22px;margin-bottom:2px}
+  #shopCard .sub{font-size:13px;opacity:.75;margin-bottom:14px}
+  .row{display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;border:2px solid #f0dfba;border-radius:14px;padding:10px 12px;margin-bottom:8px}
+  .row b{font-size:15px}.row small{display:block;opacity:.7;font-weight:400}
+  .buy{background:#7ec850;border:none;color:#fff;font-weight:800;border-radius:999px;padding:9px 16px;cursor:pointer;font-family:inherit;font-size:14px;white-space:nowrap}
+  .buy:disabled{background:#cfc4ae;cursor:default}
+  .sell{background:#f2a541}
+  #closeShop{width:100%;margin-top:6px;background:#4a3421;color:#fff8e8;border:none;border-radius:999px;padding:12px;font-weight:800;cursor:pointer;font-family:inherit;font-size:15px}
+  #welcome{position:fixed;inset:0;z-index:11;background:linear-gradient(#8fd8ef,#cdeffd 55%,#ffe9b8);display:flex;align-items:center;justify-content:center;padding:18px}
+  #welcomeCard{text-align:center;color:#4a3421;max-width:440px}
+  #welcomeCard h1{font-size:44px;letter-spacing:.5px;text-shadow:0 3px 0 rgba(255,255,255,.6)}
+  #welcomeCard p{margin:12px 0 6px;font-size:16px;line-height:1.5}
+  #welcomeCard .keys{font-size:13px;opacity:.8}
+  #startBtn{margin-top:18px;background:#7ec850;color:#fff;border:none;border-radius:999px;padding:16px 44px;font-size:19px;font-weight:800;cursor:pointer;font-family:inherit;box-shadow:0 6px 0 #5da33a}
+  #startBtn:active{transform:translateY(4px);box-shadow:0 2px 0 #5da33a}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div class="hud" id="topbar">
+  <div class="pill">🪙 <span id="coins">0</span></div>
+  <div class="pill" id="clock">☀️ Day 1 · Morning</div>
+</div>
+<div class="hud" id="inv"></div>
+<div class="hud" id="toast"></div>
+<div class="hud" id="hint"></div>
+
+<div id="joy"><div id="stick"></div></div>
+<button class="bigbtn" id="btnAct">Pick</button>
+<button class="bigbtn" id="btnShop">🏪<br>Shop</button>
+<button class="bigbtn" id="btnRide">🐴<br>Ride</button>
+
+<div id="shop">
+  <div id="shopCard">
+    <h2>⚓ Dock Kiosk</h2>
+    <div class="sub">Sell what you gathered, buy a friend or two. No rush, ever.</div>
+    <div id="shopRows"></div>
+    <button id="closeShop">Back to the island</button>
+  </div>
+</div>
+
+<div id="welcome">
+  <div id="welcomeCard">
+    <div style="font-size:64px">🏝️</div>
+    <h1>Little Isle</h1>
+    <p>A tiny cartoon island, just for you.<br>No missions. No enemies. No losing.<br>Pick fruit, fish by the dock, sell at the kiosk,<br>buy a chicken… then a horse.</p>
+    <p class="keys">Move: WASD / arrows / joystick &nbsp;·&nbsp; Act: E or the yellow button</p>
+    <button id="startBtn">Start living 🌴</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+const cv = document.getElementById("game"), ctx = cv.getContext("2d");
+let W=0,H=0,DPR=1;
+function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*DPR;cv.height=H*DPR;cv.style.width=W+"px";cv.style.height=H+"px";ctx.setTransform(DPR,0,0,DPR,0,0);}
+addEventListener("resize",resize);resize();
+
+// ---------- world ----------
+const TILE=44, MW=42, MH=30;
+const rand=(a,b)=>a+Math.random()*(b-a);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+// island shape: noisy ellipse
+function landAt(tx,ty){
+  const cx=MW/2, cy=MH/2;
+  const dx=(tx-cx)/(MW/2-1.5), dy=(ty-cy)/(MH/2-1.5);
+  const wobble=0.10*Math.sin(tx*0.55)+0.08*Math.cos(ty*0.7)+0.05*Math.sin((tx+ty)*0.4);
+  return dx*dx+dy*dy < 0.82+wobble;
+}
+const tiles=[];
+for(let y=0;y<MH;y++){tiles[y]=[];for(let x=0;x<MW;x++){
+  if(!landAt(x,y)){tiles[y][x]="water";continue;}
+  const edge=!landAt(x+1,y)||!landAt(x-1,y)||!landAt(x,y+1)||!landAt(x,y-1);
+  tiles[y][x]=edge?"sand":(((x+y)%2===0)?"grassA":"grassB");
+}}
+const solid=new Set(); // "tx,ty"
+const key=(x,y)=>x+","+y;
+const trees=[],rocks=[],logs=[],flowers=[];
+function freeTile(tx,ty){return tiles[ty]&&tiles[ty][tx]&&tiles[ty][tx].startsWith("grass")&&!solid.has(key(tx,ty));}
+function scatter(n,arr,solidIt){
+  let tries=0;
+  while(arr.length<n&&tries++<3000){
+    const tx=2+Math.floor(Math.random()*(MW-4)), ty=2+Math.floor(Math.random()*(MH-4));
+    if(!freeTile(tx,ty))continue;
+    if(Math.abs(tx-MW/2)<3&&Math.abs(ty-MH/2)<3)continue; // keep home clearing
+    arr.push({tx,ty,x:(tx+.5)*TILE,y:(ty+.5)*TILE,phase:rand(0,6.28),fruit:3,respawn:0,seed:Math.random()});
+    if(solidIt)solid.add(key(tx,ty));
+  }
+}
+scatter(46,trees,true); scatter(16,rocks,true); scatter(14,logs,false); scatter(70,flowers,false);
+trees.forEach(t=>t.fruit=2+Math.floor(Math.random()*3));
+// home + dock + pen
+const home={x:MW/2*TILE,y:(MH/2-1)*TILE};
+for(let y=-1;y<=0;y++)for(let x=-1;x<=1;x++)solid.add(key(Math.floor(MW/2)+x,Math.floor(MH/2)-1+y));
+const dock={x:MW/2*TILE,y:(MH-2.2)*TILE}; // south shore kiosk
+const pen={x:(MW/2+6)*TILE,y:(MH/2+2)*TILE,w:5*TILE,h:3.4*TILE};
+
+// ---------- state ----------
+const PRICES={apple:5,wood:3,stone:4,fish:12,egg:8};
+const ICONS={apple:"🍎",wood:"🪵",stone:"🪨",fish:"🐟",egg:"🥚"};
+let S={coins:20,inv:{apple:0,wood:0,stone:0,fish:0,egg:0},chickens:0,horse:false,day:1,px:MW/2*TILE,py:(MH/2+1.6)*TILE};
+try{const s=JSON.parse(localStorage.getItem("little-isle-v1"));if(s&&s.inv)S=Object.assign(S,s);}catch(e){}
+function save(){try{localStorage.setItem("little-isle-v1",JSON.stringify(S));}catch(e){}}
+const player={x:S.px,y:S.py,dir:1,walk:0,moving:false,riding:false};
+const horse={x:pen.x+60,y:pen.y+60,dir:1,phase:0};
+const chickens=[];
+function spawnChickens(){while(chickens.length<S.chickens)chickens.push({x:pen.x+rand(30,pen.w-30),y:pen.y+rand(30,pen.h-30),tx:0,ty:0,t:rand(0,3),phase:rand(0,6),eggT:rand(25,55)});}
+spawnChickens();
+const eggs=[]; // {x,y}
+const butterflies=Array.from({length:7},()=>({x:rand(200,MW*TILE-200),y:rand(150,MH*TILE-150),phase:rand(0,6),hue:Math.floor(rand(0,360))}));
+const clouds=Array.from({length:8},()=>({x:rand(0,MW*TILE),y:rand(0,MH*TILE),s:rand(.7,1.6),v:rand(4,10)}));
+const fireflies=Array.from({length:36},()=>({x:rand(150,MW*TILE-150),y:rand(120,MH*TILE-120),phase:rand(0,6)}));
+let dayT=0.30; // 0..1, .25 sunrise .5 noon .75 sunset
+const DAY_LEN=240; // seconds per full day
+let started=false, fishing=0, toastT=0;
+
+const $=id=>document.getElementById(id);
+function toast(msg){$("toast").textContent=msg;$("toast").style.opacity=1;toastT=2.6;}
+function refreshHUD(){
+  $("coins").textContent=S.coins;
+  $("inv").innerHTML=Object.keys(PRICES).filter(k=>S.inv[k]>0)
+    .map(k=>`<span class="chip">${ICONS[k]} ${S.inv[k]}</span>`).join("");
+  $("btnRide").style.display=S.horse?"block":"none";
+  $("btnRide").innerHTML=player.riding?"🚶<br>Walk":"🐴<br>Ride";
+}
+refreshHUD();
+
+// ---------- input ----------
+const keys={};
+addEventListener("keydown",e=>{keys[e.key.toLowerCase()]=true;
+  if(e.key.toLowerCase()==="e")act();
+  if(e.key.toLowerCase()==="r")toggleRide();
+  if(["arrowup","arrowdown","arrowleft","arrowright"," "].includes(e.key.toLowerCase()))e.preventDefault();});
+addEventListener("keyup",e=>keys[e.key.toLowerCase()]=false);
+const joy={x:0,y:0,id:null};
+const joyEl=$("joy"),stick=$("stick");
+function joyMove(e){
+  const r=joyEl.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;
+  let dx=e.clientX-cx,dy=e.clientY-cy;const m=Math.hypot(dx,dy),max=42;
+  if(m>max){dx*=max/m;dy*=max/m;}
+  joy.x=dx/max;joy.y=dy/max;
+  stick.style.transform=`translate(calc(-50% + ${dx}px),calc(-50% + ${dy}px))`;
+}
+joyEl.addEventListener("pointerdown",e=>{joy.id=e.pointerId;joyEl.setPointerCapture(e.pointerId);joyMove(e);});
+joyEl.addEventListener("pointermove",e=>{if(e.pointerId===joy.id)joyMove(e);});
+const joyEnd=e=>{if(e.pointerId===joy.id){joy.id=null;joy.x=joy.y=0;stick.style.transform="translate(-50%,-50%)";}};
+joyEl.addEventListener("pointerup",joyEnd);joyEl.addEventListener("pointercancel",joyEnd);
+$("btnAct").addEventListener("click",act);
+$("btnRide").addEventListener("click",toggleRide);
+$("btnShop").addEventListener("click",openShop);
+$("closeShop").addEventListener("click",()=>$("shop").style.display="none");
+$("startBtn").addEventListener("click",()=>{$("welcome").style.display="none";started=true;toast("Welcome home 🌴 Pick some apples!");});
+
+function toggleRide(){
+  if(!S.horse)return;
+  if(player.riding){player.riding=false;horse.x=player.x+34;horse.y=player.y+6;toast("Good horse 🐴");}
+  else if(dist(player,horse)<90){player.riding=true;toast("Clip-clop! 🐴💨");}
+  else toast("Walk to your horse first 🐴");
+  refreshHUD();
+}
+
+// ---------- actions ----------
+function nearest(){
+  let best=null,bd=78;
+  const consider=(o,label,fn)=>{const d=dist(player,o);if(d<bd){bd=d;best={label,fn};}};
+  trees.forEach(t=>{if(t.fruit>0)consider(t,"Pick apples 🍎",()=>{
+    const n=t.fruit;t.fruit=0;t.respawn=45;S.inv.apple+=n;toast(`+${n} 🍎 apples`);after();});});
+  rocks.forEach(r=>consider(r,"Tap the rock 🪨",()=>{
+    S.inv.stone+=1;toast("+1 🪨 stone");after();}));
+  logs.forEach((l,i)=>consider(l,"Gather wood 🪵",()=>{
+    logs.splice(i,1);S.inv.wood+=2;toast("+2 🪵 wood");
+    setTimeout(()=>{if(logs.length<14)scatter(14,logs,false);},20000);after();}));
+  eggs.forEach((g,i)=>consider(g,"Collect egg 🥚",()=>{
+    eggs.splice(i,1);S.inv.egg+=1;toast("+1 🥚 egg");after();}));
+  consider(dock,"Open the kiosk 🏪",openShop);
+  // fishing: near water
+  const tx=Math.floor(player.x/TILE),ty=Math.floor(player.y/TILE);
+  const nearWater=[[1,0],[-1,0],[0,1],[0,-1]].some(([dx,dy])=>tiles[ty+dy]&&tiles[ty+dy][tx+dx]==="water");
+  if(nearWater&&!best)best={label:"Fish 🎣",fn:()=>{
+    if(fishing>0)return;fishing=1.6;toast("Casting… 🎣");}};
+  return best;
+}
+function after(){refreshHUD();save();}
+let curAct=null;
+function act(){if(started&&curAct)curAct.fn();}
+
+// ---------- shop ----------
+function openShop(){
+  if(!started)return;
+  const total=Object.keys(PRICES).reduce((a,k)=>a+S.inv[k]*PRICES[k],0);
+  const rows=[];
+  rows.push(`<div class="row"><div><b>Sell everything</b><small>${Object.keys(PRICES).filter(k=>S.inv[k]>0).map(k=>`${ICONS[k]}×${S.inv[k]}`).join(" ")||"your basket is empty"}</small></div>
+    <button class="buy sell" id="sellAll" ${total?"":"disabled"}>Sell · 🪙${total}</button></div>`);
+  rows.push(`<div class="row"><div><b>🐔 Chicken</b><small>Lays an egg now and then. You have ${S.chickens}.</small></div>
+    <button class="buy" id="buyChicken" ${S.coins>=50?"":"disabled"}>🪙 50</button></div>`);
+  rows.push(S.horse
+    ?`<div class="row"><div><b>🐴 Horse</b><small>Already yours. Press Ride near it.</small></div><button class="buy" disabled>Owned</button></div>`
+    :`<div class="row"><div><b>🐴 Horse</b><small>Ride it, explore twice as fast.</small></div>
+      <button class="buy" id="buyHorse" ${S.coins>=300?"":"disabled"}>🪙 300</button></div>`);
+  rows.push(`<div class="row"><div><b>Your coins</b><small>Apples 🪙5 · Wood 🪙3 · Stone 🪙4 · Fish 🪙12 · Egg 🪙8</small></div><b>🪙 ${S.coins}</b></div>`);
+  $("shopRows").innerHTML=rows.join("");
+  $("shop").style.display="flex";
+  const sa=$("sellAll");if(sa)sa.onclick=()=>{S.coins+=total;Object.keys(S.inv).forEach(k=>S.inv[k]=0);toast(`Sold for 🪙${total}!`);after();openShop();};
+  const bc=$("buyChicken");if(bc)bc.onclick=()=>{if(S.coins<50)return;S.coins-=50;S.chickens++;spawnChickens();toast("A chicken joins the isle 🐔");after();openShop();};
+  const bh=$("buyHorse");if(bh)bh.onclick=()=>{if(S.coins<300)return;S.coins-=300;S.horse=true;horse.x=pen.x+70;horse.y=pen.y+70;toast("Your horse is here! 🐴 Press Ride");after();openShop();};
+}
+
+// ---------- update ----------
+let last=performance.now(), saveT=0;
+function update(dt,t){
+  if(!started)return;
+  dayT+=dt/DAY_LEN;
+  if(dayT>=1){dayT-=1;S.day++;toast(`☀️ Day ${S.day} on Little Isle`);save();}
+  // movement
+  let mx=joy.x,my=joy.y;
+  if(keys["a"]||keys["arrowleft"])mx-=1;
+  if(keys["d"]||keys["arrowright"])mx+=1;
+  if(keys["w"]||keys["arrowup"])my-=1;
+  if(keys["s"]||keys["arrowdown"])my+=1;
+  const m=Math.hypot(mx,my);
+  player.moving=m>0.15;
+  if(player.moving){
+    mx/=Math.max(m,1);my/=Math.max(m,1);
+    const sp=player.riding?330:175;
+    const nx=player.x+mx*sp*dt, ny=player.y+my*sp*dt;
+    const ok=(x,y)=>{const tx=Math.floor(x/TILE),ty=Math.floor(y/TILE);
+      return tiles[ty]&&tiles[ty][tx]&&tiles[ty][tx]!=="water"&&!solid.has(key(tx,ty));};
+    if(ok(nx,player.y))player.x=nx;
+    if(ok(player.x,ny))player.y=ny;
+    if(mx!==0)player.dir=mx>0?1:-1;
+    player.walk+=dt*(player.riding?11:9);
+    if(player.riding){horse.x=player.x;horse.y=player.y+4;horse.dir=player.dir;}
+  }
+  // trees regrow
+  trees.forEach(tr=>{if(tr.fruit===0){tr.respawn-=dt;if(tr.respawn<=0)tr.fruit=2+Math.floor(Math.random()*3);}});
+  // chickens wander + lay
+  chickens.forEach(c=>{
+    c.t-=dt;
+    if(c.t<=0){c.t=rand(1.5,4);c.tx=pen.x+rand(26,pen.w-26);c.ty=pen.y+rand(26,pen.h-26);}
+    const d=Math.hypot(c.tx-c.x,c.ty-c.y);
+    if(d>4){c.x+=(c.tx-c.x)/d*26*dt;c.y+=(c.ty-c.y)/d*26*dt;c.phase+=dt*10;}
+    c.eggT-=dt;
+    if(c.eggT<=0){c.eggT=rand(35,70);if(eggs.length<12)eggs.push({x:c.x+10,y:c.y+8});}
+  });
+  butterflies.forEach(b=>{b.phase+=dt;b.x+=Math.sin(b.phase*0.7)*22*dt;b.y+=Math.cos(b.phase*0.9)*16*dt;});
+  clouds.forEach(c=>{c.x+=c.v*dt;if(c.x>MW*TILE+200)c.x=-200;});
+  if(fishing>0){fishing-=dt;if(fishing<=0){
+    if(Math.random()<0.75){S.inv.fish++;toast("Caught a fish! 🐟 +1");}
+    else toast("Just seaweed… try again 🌊");
+    after();}}
+  if(toastT>0){toastT-=dt;if(toastT<=0)$("toast").style.opacity=0;}
+  curAct=nearest();
+  const hint=$("hint");
+  if(curAct){hint.style.display="block";hint.textContent=curAct.label;$("btnAct").textContent=curAct.label.split(" ")[0];}
+  else{hint.style.display="none";$("btnAct").textContent="·";}
+  const phase=dayT<0.22||dayT>0.82?"🌙 Night":dayT<0.36?"🌅 Morning":dayT<0.64?"☀️ Midday":"🌇 Evening";
+  $("clock").textContent=`${phase.split(" ")[0]} Day ${S.day} · ${phase.split(" ")[1]}`;
+  saveT+=dt;
+  if(saveT>5){saveT=0;S.px=player.x;S.py=player.y;save();}
+}
+
+// ---------- drawing ----------
+function rr(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r);}
+function ellipse(x,y,rx,ry){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,6.29);ctx.fill();}
+function draw(t){
+  const camX=clamp(player.x-W/2,0,Math.max(0,MW*TILE-W));
+  const camY=clamp(player.y-H/2,0,Math.max(0,MH*TILE-H));
+  const ox=MW*TILE<W?(W-MW*TILE)/2:0, oy=MH*TILE<H?(H-MH*TILE)/2:0;
+  ctx.fillStyle="#5fc3dd";ctx.fillRect(0,0,W,H);
+  ctx.save();ctx.translate(ox-camX,oy-camY);
+  const x0=Math.max(0,Math.floor(camX/TILE)-1),x1=Math.min(MW-1,Math.ceil((camX+W)/TILE)+1);
+  const y0=Math.max(0,Math.floor(camY/TILE)-1),y1=Math.min(MH-1,Math.ceil((camY+H)/TILE)+1);
+  for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++){
+    const kind=tiles[y][x],px=x*TILE,py=y*TILE;
+    if(kind==="water"){
+      ctx.fillStyle=((x+y)%2===0)?"#63c7e0":"#5abdd9";ctx.fillRect(px,py,TILE,TILE);
+      ctx.strokeStyle="rgba(255,255,255,.5)";ctx.lineWidth=2;ctx.beginPath();
+      const wy=py+TILE/2+Math.sin(t*1.6+x*0.9+y)*3;
+      ctx.moveTo(px+7,wy);ctx.quadraticCurveTo(px+TILE/2,wy-4,px+TILE-7,wy);ctx.stroke();
+    }else if(kind==="sand"){
+      ctx.fillStyle="#f6dfa8";ctx.fillRect(px,py,TILE,TILE);
+      ctx.fillStyle="rgba(214,178,110,.5)";
+      ctx.fillRect(px+8+((x*7+y*13)%22),py+10+((x*11+y*5)%22),3,3);
+    }else{
+      ctx.fillStyle=kind==="grassA"?"#8fd45e":"#84cc55";ctx.fillRect(px,py,TILE,TILE);
+    }
+  }
+  // pen fence
+  ctx.strokeStyle="#a9743f";ctx.lineWidth=5;rr(pen.x,pen.y,pen.w,pen.h,14);ctx.stroke();
+  ctx.fillStyle="#8a5a30";
+  for(let i=0;i<=5;i++){ctx.fillRect(pen.x+i*pen.w/5-3,pen.y-7,6,14);ctx.fillRect(pen.x+i*pen.w/5-3,pen.y+pen.h-7,6,14);}
+  // dock planks + kiosk
+  ctx.fillStyle="#b07f4a";ctx.fillRect(dock.x-16,dock.y+18,32,86);
+  ctx.fillStyle="#96683a";for(let i=0;i<5;i++)ctx.fillRect(dock.x-16,dock.y+30+i*16,32,3);
+  drawKiosk(dock.x,dock.y,t);
+  drawHouse(home.x,home.y,t);
+  flowers.forEach(f=>{if(f.x<camX-30||f.x>camX+W+30||f.y<camY-30||f.y>camY+H+30)return;
+    ctx.fillStyle=["#ff8fab","#ffd166","#ffffff","#c39bff"][Math.floor(f.seed*4)];
+    for(let i=0;i<4;i++){const a=i*1.57+f.seed*6;ellipse(f.x+Math.cos(a)*3.4,f.y+Math.sin(a)*3.4,3,3);}
+    ctx.fillStyle="#ffb703";ellipse(f.x,f.y,2.4,2.4);});
+  logs.forEach(l=>{ctx.fillStyle="#9c6b3f";rr(l.x-15,l.y-6,30,12,6);ctx.fill();
+    ctx.fillStyle="#c89b68";ellipse(l.x-15,l.y,5,6);ctx.fillStyle="#a97c4c";ellipse(l.x-15,l.y,2.6,3.2);});
+  eggs.forEach(g=>{ctx.fillStyle="rgba(0,0,0,.15)";ellipse(g.x,g.y+6,7,3);
+    ctx.fillStyle="#fff6e3";ellipse(g.x,g.y,6,7.5);});
+  // y-sorted actors
+  const actors=[];
+  trees.forEach(tr=>actors.push({y:tr.y+16,f:()=>drawTree(tr,t)}));
+  rocks.forEach(r=>actors.push({y:r.y+10,f:()=>drawRock(r)}));
+  chickens.forEach(c=>actors.push({y:c.y+8,f:()=>drawChicken(c,t)}));
+  if(S.horse&&!player.riding)actors.push({y:horse.y+14,f:()=>drawHorse(horse.x,horse.y,horse.dir,t,false)});
+  actors.push({y:player.y+16,f:()=>{if(player.riding)drawHorse(player.x,player.y+6,player.dir,t,true);drawPlayer(t);}});
+  actors.sort((a,b)=>a.y-b.y).forEach(a=>a.f());
+  // butterflies
+  butterflies.forEach(b=>{const flap=Math.sin(t*16+b.phase)*0.7;
+    ctx.fillStyle=`hsl(${b.hue},85%,72%)`;
+    ellipse(b.x-4,b.y-Math.abs(flap)*3,5,3.4);ellipse(b.x+4,b.y-Math.abs(flap)*3,5,3.4);
+    ctx.fillStyle="#4a3421";ellipse(b.x,b.y,1.6,4);});
+  // cloud shadows
+  clouds.forEach(c=>{ctx.fillStyle="rgba(255,255,255,.20)";
+    ellipse(c.x,c.y,70*c.s,22*c.s);ellipse(c.x+42*c.s,c.y+6,48*c.s,17*c.s);});
+  ctx.restore();
+  // day-night tint
+  const sun=Math.sin((dayT-0.25)/0.5*Math.PI); // 1 at noon, -1 midnight
+  const dark=clamp(0.55-sun*0.55,0,0.52);
+  if(dark>0.02){ctx.fillStyle=`rgba(24,32,84,${dark})`;ctx.fillRect(0,0,W,H);}
+  const dusk=clamp(1-Math.abs(sun)*2.4,0,1)*0.16;
+  if(dusk>0.01){ctx.fillStyle=`rgba(255,140,60,${dusk})`;ctx.fillRect(0,0,W,H);}
+  if(dark>0.25){
+    ctx.fillStyle="rgba(255,255,230,.9)";
+    for(let i=0;i<60;i++){const sx=(i*173)%W,sy=(i*97)%(H*0.5);ctx.globalAlpha=0.4+0.6*Math.abs(Math.sin(t+i));ctx.fillRect(sx,sy,2,2);}
+    ctx.globalAlpha=1;
+    fireflies.forEach(f=>{const fx=f.x-camX+ox+Math.sin(t*0.8+f.phase)*16,fy=f.y-camY+oy+Math.cos(t*1.1+f.phase)*12;
+      if(fx<-10||fx>W+10||fy<-10||fy>H+10)return;
+      const g=ctx.createRadialGradient(fx,fy,0,fx,fy,13);
+      g.addColorStop(0,"rgba(255,240,150,.95)");g.addColorStop(1,"rgba(255,240,150,0)");
+      ctx.fillStyle=g;ellipse(fx,fy,13,13);});
+  }
+}
+function drawTree(tr,t){
+  const sway=Math.sin(t*1.3+tr.phase)*2.2;
+  ctx.fillStyle="rgba(0,0,0,.14)";ellipse(tr.x,tr.y+17,20,6);
+  ctx.fillStyle="#8a5a30";rr(tr.x-4,tr.y-2,8,20,3);ctx.fill();
+  ctx.fillStyle="#4fae4a";ellipse(tr.x+sway,tr.y-24,25,23);
+  ctx.fillStyle="#5cbc52";ellipse(tr.x-13+sway,tr.y-13,17,15);ellipse(tr.x+14+sway,tr.y-14,17,15);
+  ctx.fillStyle="#6fce62";ellipse(tr.x-5+sway,tr.y-31,14,11);
+  if(tr.fruit>0){ctx.fillStyle="#e63946";
+    [[-12,-20],[9,-28],[2,-12],[-3,-36],[15,-16]].slice(0,tr.fruit+1)
+      .forEach(([dx,dy])=>ellipse(tr.x+dx+sway,tr.y+dy,4.2,4.2));}
+}
+function drawRock(r){
+  ctx.fillStyle="rgba(0,0,0,.14)";ellipse(r.x,r.y+11,17,5);
+  ctx.fillStyle="#9aa3ab";ellipse(r.x,r.y,17,13);
+  ctx.fillStyle="#b4bcc2";ellipse(r.x-5,r.y-5,10,8);
+  ctx.fillStyle="#868f97";ellipse(r.x+8,r.y+3,8,6);
+}
+function drawHouse(x,y,t){
+  ctx.fillStyle="rgba(0,0,0,.15)";ellipse(x,y+38,58,12);
+  ctx.fillStyle="#fff3d9";rr(x-46,y-16,92,56,8);ctx.fill();
+  ctx.fillStyle="#e2604f";ctx.beginPath();
+  ctx.moveTo(x-56,y-14);ctx.lineTo(x,y-58);ctx.lineTo(x+56,y-14);ctx.closePath();ctx.fill();
+  ctx.fillStyle="#c94f3f";ctx.beginPath();
+  ctx.moveTo(x,y-58);ctx.lineTo(x+56,y-14);ctx.lineTo(x+30,y-14);ctx.lineTo(x,y-44);ctx.closePath();ctx.fill();
+  ctx.fillStyle="#8a5a30";rr(x-11,y+6,22,34,9);ctx.fill();
+  ctx.fillStyle="#ffd968";ellipse(x+6,y+24,2.6,2.6);
+  ctx.fillStyle="#bfe8f5";rr(x-36,y-4,18,18,4);ctx.fill();rr(x+18,y-4,18,18,4);ctx.fill();
+  ctx.strokeStyle="#8a5a30";ctx.lineWidth=2.4;rr(x-36,y-4,18,18,4);ctx.stroke();rr(x+18,y-4,18,18,4);ctx.stroke();
+  // chimney smoke
+  ctx.fillStyle="#a9743f";ctx.fillRect(x+26,y-52,12,20);
+  for(let i=0;i<3;i++){const p=((t*0.24+i/3)%1);
+    ctx.fillStyle=`rgba(255,255,255,${0.55*(1-p)})`;
+    ellipse(x+32+Math.sin(t+i)*4+p*12,y-58-p*34,5+p*8,4+p*6);}
+}
+function drawKiosk(x,y,t){
+  ctx.fillStyle="rgba(0,0,0,.15)";ellipse(x,y+30,46,10);
+  ctx.fillStyle="#ffe9c4";rr(x-38,y-8,76,40,7);ctx.fill();
+  for(let i=0;i<6;i++){ctx.fillStyle=i%2?"#fff7e6":"#ef6f6c";
+    ctx.beginPath();const sx=x-46+i*15.4;
+    ctx.moveTo(sx,y-8);ctx.lineTo(sx+7,y-34);ctx.lineTo(sx+15.4,y-34);ctx.lineTo(sx+15.4,y-8);ctx.closePath();ctx.fill();}
+  ctx.fillStyle="#8a5a30";rr(x-38,y+12,76,9,4);ctx.fill();
+  ctx.font="20px serif";ctx.textAlign="center";ctx.fillText("🍎🐟",x,y+11);
+  ctx.fillStyle="#4a3421";ctx.font="bold 12px Trebuchet MS,sans-serif";
+  ctx.fillText("KIOSK",x,y-40+Math.sin(t*2)*1.5);
+}
+function drawChicken(c,t){
+  const bob=Math.abs(Math.sin(c.phase))*2;
+  ctx.fillStyle="rgba(0,0,0,.14)";ellipse(c.x,c.y+8,10,3.4);
+  ctx.fillStyle="#ffffff";ellipse(c.x,c.y-bob,10.5,8.5);
+  ellipse(c.x+8,c.y-7-bob,5.6,5.6);
+  ctx.fillStyle="#e63946";ellipse(c.x+8,c.y-13-bob,3,3);ellipse(c.x+11,c.y-12-bob,2.4,2.4);
+  ctx.fillStyle="#f2a541";ctx.beginPath();
+  ctx.moveTo(c.x+13,c.y-7-bob);ctx.lineTo(c.x+18,c.y-5.6-bob);ctx.lineTo(c.x+13,c.y-4.4-bob);ctx.closePath();ctx.fill();
+  ctx.fillStyle="#333";ellipse(c.x+9.4,c.y-8-bob,1.3,1.3);
+  ctx.fillStyle="#f0e2cc";ellipse(c.x-2,c.y-1-bob,6,4.4);
+}
+function drawHorse(x,y,dir,t,riding){
+  const gallop=riding&&player.moving?Math.abs(Math.sin(player.walk))*4:Math.sin(t*1.6)*0.8;
+  ctx.save();ctx.translate(x,y-gallop);ctx.scale(dir,1);
+  ctx.fillStyle="rgba(0,0,0,.16)";ellipse(0,20+gallop,30,7);
+  ctx.strokeStyle="#7a4a26";ctx.lineWidth=6;ctx.lineCap="round";
+  const lp=riding&&player.moving?Math.sin(player.walk)*9:0;
+  [[-17,lp],[15,-lp],[-10,-lp],[21,lp]].forEach(([lx,off])=>{
+    ctx.beginPath();ctx.moveTo(lx,4);ctx.lineTo(lx+off,19);ctx.stroke();});
+  ctx.strokeStyle="#5d3a1e";ctx.lineWidth=7;
+  ctx.beginPath();ctx.moveTo(-27,-8);ctx.quadraticCurveTo(-38,2,-34,15);ctx.stroke();
+  ctx.fillStyle="#a9743f";ellipse(0,-4,30,16);
+  ctx.fillStyle="#b9834f";ellipse(24,-17,13,10);
+  ctx.fillStyle="#a9743f";rr(28,-24,17,12,6);ctx.fill();
+  ctx.fillStyle="#5d3a1e";ellipse(17,-25,12,6);
+  ctx.beginPath();ctx.moveTo(12,-27);ctx.lineTo(16,-36);ctx.lineTo(20,-27);ctx.closePath();ctx.fill();
+  ctx.fillStyle="#333";ellipse(31,-19,2,2);
+  ctx.fillStyle="#e2604f";rr(-11,-19,23,12,5);ctx.fill();
+  ctx.fillStyle="#ffd968";rr(-11,-9,23,4,2);ctx.fill();
+  ctx.restore();
+}
+function drawPlayer(t){
+  const bob=player.moving?Math.abs(Math.sin(player.walk))*3.4:Math.sin(t*2.2)*1.1;
+  const baseY=player.riding?player.y-26:player.y;
+  ctx.save();ctx.translate(player.x,baseY-bob);
+  if(!player.riding){ctx.fillStyle="rgba(0,0,0,.16)";ellipse(0,17+bob,13,4.4);}
+  // legs
+  if(!player.riding){ctx.fillStyle="#4a6fa5";
+    const lp=player.moving?Math.sin(player.walk)*6:0;
+    rr(-8+lp*0.4,7,6.4,10,3);ctx.fill();rr(2-lp*0.4,7,6.4,10,3);ctx.fill();}
+  // body (overalls + shirt)
+  ctx.fillStyle="#ffb703";rr(-10,-8,20,17,7);ctx.fill();
+  ctx.fillStyle="#4a6fa5";rr(-10,1,20,9,4);ctx.fill();
+  // arms
+  ctx.fillStyle="#ffcf9e";
+  const ap=player.moving?Math.sin(player.walk)*4:Math.sin(t*2.2)*1.4;
+  ellipse(-12,-1+ap*0.5,4,6);ellipse(12,-1-ap*0.5,4,6);
+  // big chibi head
+  ctx.fillStyle="#ffcf9e";ellipse(0,-21,14.5,13.5);
+  ctx.fillStyle="#6b4423";ctx.beginPath();ctx.arc(0,-24,14.5,Math.PI*1.02,Math.PI*1.98);ctx.fill();
+  ellipse(-9,-29,6,5);ellipse(7,-31,7,5.4);
+  // straw hat
+  ctx.fillStyle="#f2d492";ellipse(0,-31,19,5.4);
+  ctx.fillStyle="#e8c476";ellipse(0,-34,10.5,6);
+  ctx.fillStyle="#ef6f6c";rr(-10.5,-32.4,21,3.6,2);ctx.fill();
+  // face
+  ctx.fillStyle="#333";
+  ellipse(-5*player.dir-2,-20,1.9,2.6);ellipse(5*player.dir+2,-20,1.9,2.6);
+  ctx.strokeStyle="#b5654a";ctx.lineWidth=1.8;ctx.beginPath();
+  ctx.arc(0,-16.4,4.2,0.25,Math.PI-0.25);ctx.stroke();
+  ctx.fillStyle="rgba(255,140,150,.55)";ellipse(-9,-16,3.4,2.4);ellipse(9,-16,3.4,2.4);
+  ctx.restore();
+  if(fishing>0){
+    ctx.strokeStyle="#8a5a30";ctx.lineWidth=2.6;ctx.beginPath();
+    ctx.moveTo(player.x+12*player.dir,player.y-6);
+    ctx.lineTo(player.x+44*player.dir,player.y-30);ctx.stroke();
+    ctx.strokeStyle="rgba(255,255,255,.8)";ctx.lineWidth=1.2;ctx.beginPath();
+    ctx.moveTo(player.x+44*player.dir,player.y-30);
+    ctx.quadraticCurveTo(player.x+58*player.dir,player.y-6,player.x+62*player.dir,player.y+8+Math.sin(t*5)*2);ctx.stroke();
+    ctx.fillStyle="#e63946";ellipse(player.x+62*player.dir,player.y+8+Math.sin(t*5)*2,3.4,3.4);
+  }
+}
+function frame(now){
+  const dt=Math.min(0.05,(now-last)/1000);last=now;
+  update(dt,now/1000);draw(now/1000);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>
